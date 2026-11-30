@@ -67,7 +67,7 @@ const CapacitorAppHandler = () => {
     } catch (err) {}
 
     const backListener = CapApp.addListener('backButton', ({ canGoBack }) => {
-      const currentPath = window.location.pathname;
+      const currentPath = window.location.hash.replace(/^#/, '') || '/';
       if (currentPath === '/login' || currentPath === '/' || currentPath === '/admin' || currentPath === '/buyer' || currentPath === '/representative') {
         CapApp.exitApp();
       } else {

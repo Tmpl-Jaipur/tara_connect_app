@@ -3750,7 +3750,8 @@ const NonMovingStockReport = ({ isAdmin = false }) => {
       ];
 
       XLSX.utils.book_append_sheet(wb, ws, 'Non-Moving Stock');
-      XLSX.writeFile(wb, `NonMoving_Stock_${reportMonth}_${reportYear}.xlsx`);
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      await saveBlobOrBuffer(wbout, `NonMoving_Stock_${reportMonth}_${reportYear}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       toast.success('Non-Moving Stock Excel exported!');
     } catch (err) {
       console.error(err);
