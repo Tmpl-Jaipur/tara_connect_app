@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getOrCreateDeviceId, getDeviceInfo, getDeviceFingerprint } from '../utils/deviceIdentity';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 
   ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port === '3000'
@@ -39,8 +40,9 @@ api.interceptors.response.use(
 export const authAPI = {
   login: (data) => api.post('/auth/login', {
     ...data,
-    deviceId: (data && data.deviceId) || (typeof window !== 'undefined' && window.localStorage ? (localStorage.getItem('tara_device_id') || (() => { const id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 10); localStorage.setItem('tara_device_id', id); return id; })()) : 'dev_default'),
-    deviceInfo: (data && data.deviceInfo) || (typeof navigator !== 'undefined' ? (navigator.userAgent.includes('Android') ? 'Android' : navigator.userAgent.includes('iPhone') ? 'iOS' : navigator.userAgent.includes('Windows') ? 'Windows' : 'Browser') : 'Unknown')
+    deviceId: (data && data.deviceId) || getOrCreateDeviceId(),
+    deviceInfo: (data && data.deviceInfo) || getDeviceInfo(),
+    deviceFingerprint: (data && data.deviceFingerprint) || getDeviceFingerprint()
   }),
   register: (data) => api.post('/auth/register', data),
   getMe: () => api.get('/auth/me'),
