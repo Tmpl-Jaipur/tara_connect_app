@@ -1420,9 +1420,13 @@ const CustomerWiseReport = () => {
         if (periods.length > 0) {
           const latest = periods[periods.length - 1];
           setSelectedStatementPeriod(`${latest.reportMonth}|${latest.reportYear}|${latest.isHistorical}`);
+        } else {
+          setLoading(false);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setLoading(false);
+      });
   }, []);
 
   const fetchData = async (p = 1) => {
@@ -1463,7 +1467,9 @@ const CustomerWiseReport = () => {
   };
 
   useEffect(() => {
-    fetchData(1);
+    if (selectedStatementPeriod) {
+      fetchData(1);
+    }
   }, [searchQuery, selectedMfac, selectedStatementPeriod]); // eslint-disable-line
 
   const [downloading, setDownloading] = useState(false);
@@ -3750,8 +3756,7 @@ const NonMovingStockReport = ({ isAdmin = false }) => {
       ];
 
       XLSX.utils.book_append_sheet(wb, ws, 'Non-Moving Stock');
-      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      await saveBlobOrBuffer(wbout, `NonMoving_Stock_${reportMonth}_${reportYear}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, `NonMoving_Stock_${reportMonth}_${reportYear}.xlsx`);
       toast.success('Non-Moving Stock Excel exported!');
     } catch (err) {
       console.error(err);

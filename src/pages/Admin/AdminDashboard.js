@@ -7,7 +7,6 @@ import BranchData from '../BranchData/BranchData';
 import { NonMovingStockReport } from '../Representative/RepresentativeDashboard';
 import { FiHome, FiUsers, FiPackage, FiShoppingCart, FiSearch, FiTrash2, FiToggleLeft, FiToggleRight, FiPlus, FiMessageSquare, FiDownload, FiX, FiList, FiShield, FiDollarSign, FiUploadCloud, FiChevronLeft, FiChevronRight, FiChevronDown, FiClock, FiSettings, FiSlash, FiCheckCircle, FiArchive, FiLayers, FiFileText } from 'react-icons/fi';
 import * as XLSX from 'xlsx';
-import { saveBlobOrBuffer, savePdfDoc } from '../../utils/fileDownloader';
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -233,8 +232,7 @@ const AdminOverview = () => {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, isActive ? 'Active Buyers' : 'Inactive Buyers');
       const fileName = isActive ? 'Active_Buyers.xlsx' : 'Inactive_Buyers.xlsx';
-      const wbout1 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout1, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, fileName);
       toast.success(`${isActive ? 'Active' : 'Inactive'} buyers list exported.`);
     } catch (err) {
       toast.error('Failed to export buyer details.');
@@ -678,8 +676,7 @@ const AdminUsers = () => {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Users');
       const fileName = 'Users.xlsx';
-      const wbout2 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout2, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, fileName);
     };
   const fetchUsers = async (isLoadMore = false) => {
     try {
@@ -1727,8 +1724,7 @@ const AdminOrders = () => {
     const fileName = orderList.length === 1
       ? `${formatOrderNo(orderList[0].orderNumber, orderList[0].buyer).replace(/\s/g, '_')}.xlsx`
       : 'Orders.xlsx';
-    const wbout3 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    saveBlobOrBuffer(wbout3, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    XLSX.writeFile(wb, fileName);
   };
   
   const downloadSelected = async () => {
@@ -2169,8 +2165,7 @@ const AdminOutstanding = () => {
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Outstanding');
-      const wbout4 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout4, 'Outstanding_Report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, 'Outstanding_Report.xlsx');
       toast.success(`Exported ${allRecords.length.toLocaleString()} records successfully!`);
     } catch (error) {
       console.error('Failed to export outstanding data:', error);
@@ -2551,14 +2546,25 @@ const AdminRepresentatives = () => {
   // SubTab state ('reps', 'statement' or 'customerwise')
   const [subTab, setSubTab] = useState('reps');
 
-  // Customer Wise Upload Period Modal States
+  // Customer Wise Upload Period Modal States (defaults to last completed month since CW is uploaded after month-end)
+  const getCompletedMonthYear = () => {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const now = new Date();
+    let m = now.getMonth() - 1;
+    let y = now.getFullYear();
+    if (m < 0) {
+      m = 11;
+      y -= 1;
+    }
+    return { month: months[m], year: String(y) };
+  };
   const [showCwUploadModal, setShowCwUploadModal] = useState(false);
   const [cwUploadFile, setCwUploadFile] = useState(null);
-  const [cwUploadMonth, setCwUploadMonth] = useState([
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ][new Date().getMonth()]);
-  const [cwUploadYear, setCwUploadYear] = useState(String(new Date().getFullYear()));
+  const [cwUploadMonth, setCwUploadMonth] = useState(() => getCompletedMonthYear().month);
+  const [cwUploadYear, setCwUploadYear] = useState(() => getCompletedMonthYear().year);
   const cwUploadMfacCode = '';
   const cwUploadMfacName = '';
 
@@ -3117,8 +3123,7 @@ const AdminRepresentatives = () => {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'SS_Summary');
       const fileName = `SS_Summary_${mfacLabel.replace(/[^a-zA-Z0-9]/g, '_')}_${month || 'All'}_${year || new Date().getFullYear()}.xlsx`;
-      const wbout5 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout5, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, fileName);
       toast.success('S&S Summary exported successfully');
     } catch (error) {
       console.error('Failed to export S&S Summary Excel:', error);
@@ -3241,7 +3246,7 @@ const AdminRepresentatives = () => {
       }
 
       const divLabel = mfacLabel || 'SS_Summary';
-      savePdfDoc(doc, `S&S_Summary_${divLabel.replace(/[^a-zA-Z0-9]/g, '_')}_${dateStr.replace(/\//g, '-')}.pdf`);
+      doc.save(`S&S_Summary_${divLabel.replace(/[^a-zA-Z0-9]/g, '_')}_${dateStr.replace(/\//g, '-')}.pdf`);
       toast.success('S&S Summary PDF downloaded successfully');
     } catch (error) {
       console.error('PDF generation error:', error);
@@ -3290,15 +3295,23 @@ const AdminRepresentatives = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch available CW periods on subTab switch
+  // Fetch available CW periods on subTab switch (always auto-select latest month so periods never mix)
   useEffect(() => {
     if (subTab === 'customerwise') {
       representativesAPI.getCWPeriods().then(res => {
         const periods = res.data.periods || [];
         setCwPeriods(periods);
         if (periods.length > 0) {
-          const p = periods[0];
-          setCwSelectedPeriod(`${p.reportMonth}|${p.reportYear}|${p.isHistorical}`);
+          const validCurrent = periods.some(p => `${p.reportMonth}|${p.reportYear}|${p.isHistorical}` === cwSelectedPeriod);
+          if (!validCurrent) {
+            const latestP = periods[periods.length - 1];
+            setCwSelectedPeriod(`${latestP.reportMonth}|${latestP.reportYear}|${latestP.isHistorical}`);
+          }
+        } else {
+          setCwSelectedPeriod('');
+          setCwData([]);
+          setCwTotalCount(0);
+          setCwManufacturers([]);
         }
       }).catch(() => {});
     }
@@ -3319,17 +3332,18 @@ const AdminRepresentatives = () => {
       toast.success(res.data.message || `Deleted ${res.data.deletedCount || 0} records`);
       setShowCwDeleteModal(false);
 
-      // Refresh periods
+      // Refresh periods (select latest remaining period)
       const pRes = await representativesAPI.getCWPeriods();
       const newPeriods = pRes.data.periods || [];
       setCwPeriods(newPeriods);
       if (newPeriods.length > 0) {
-        const firstP = newPeriods[0];
-        setCwSelectedPeriod(`${firstP.reportMonth}|${firstP.reportYear}|${firstP.isHistorical}`);
+        const latestP = newPeriods[newPeriods.length - 1];
+        setCwSelectedPeriod(`${latestP.reportMonth}|${latestP.reportYear}|${latestP.isHistorical}`);
       } else {
         setCwSelectedPeriod('');
         setCwData([]);
         setCwTotalCount(0);
+        setCwManufacturers([]);
       }
     } catch (error) {
       console.error('Delete CW period error:', error);
@@ -3371,7 +3385,7 @@ const AdminRepresentatives = () => {
   };
 
   useEffect(() => {
-    if (subTab === 'customerwise') {
+    if (subTab === 'customerwise' && cwSelectedPeriod) {
       fetchCwData(1);
     }
   }, [cwSearchQuery, cwSelectedMfac, cwSelectedPeriod, subTab]); // eslint-disable-line
@@ -3379,6 +3393,9 @@ const AdminRepresentatives = () => {
   const handleCwUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const defPeriod = getCompletedMonthYear();
+    setCwUploadMonth(defPeriod.month);
+    setCwUploadYear(defPeriod.year);
     setCwUploadFile(file);
     setShowCwUploadModal(true);
     e.target.value = '';
@@ -3474,8 +3491,7 @@ const AdminRepresentatives = () => {
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
       
       const fileName = `Customer_Wise_${companyName.replace(/[^a-zA-Z0-9]/g, '_')}_${month}_${year}.xlsx`;
-      const wbout6 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout6, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, fileName);
       toast.success('Customer Wise Report exported successfully');
     } catch (error) {
       console.error('Failed to export Customer Wise Excel:', error);
@@ -3612,8 +3628,7 @@ const AdminRepresentatives = () => {
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
 
       const fileName = `SS_Statement_${mfacLabel.replace(/[^a-zA-Z0-9]/g, '_')}_${month || 'All'}_${year || new Date().getFullYear()}.xlsx`;
-      const wbout7 = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout7, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      XLSX.writeFile(wb, fileName);
       toast.success('S&S Statement exported successfully');
     } catch (error) {
       console.error('Failed to export S&S Statement Excel:', error);
@@ -3650,7 +3665,14 @@ const AdminRepresentatives = () => {
       toast.success(res.data.message || `Uploaded ${res.data.totalRecords} records for ${oldCwMonth} ${oldCwYear}`);
       setShowOldCwModal(false);
       setOldCwFile(null);
-      fetchCwData(1);
+      const periodsRes = await representativesAPI.getCWPeriods();
+      setCwPeriods(periodsRes.data.periods || []);
+      const uploadedKey = `${oldCwMonth}|${oldCwYear}|true`;
+      if (cwSelectedPeriod === uploadedKey) {
+        fetchCwData(1);
+      } else {
+        setCwSelectedPeriod(uploadedKey);
+      }
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || 'Failed to upload old Customer Wise data');
@@ -3688,7 +3710,7 @@ const AdminRepresentatives = () => {
           let isNewFormat = false;
           let headerRowIndex = -1;
 
-          for (let r = 0; r < Math.min(3, rows.length); r++) {
+          for (let r = 0; r < Math.min(10, rows.length); r++) {
             const row = rows[r] || [];
             const rowLower = row.map(v => String(v || '').trim().toLowerCase());
             if (rowLower.includes('cust_code') && rowLower.includes('item_code') && rowLower.includes('item_name')) {
@@ -3777,7 +3799,7 @@ const AdminRepresentatives = () => {
                 customerAddress,
                 reportMonth: cwUploadMonth,
                 reportYear: cwUploadYear,
-                isHistorical: false
+                isHistorical: true
               });
             }
           } else {
@@ -3809,7 +3831,7 @@ const AdminRepresentatives = () => {
                 customerCode: toStr(row[13]),
                 reportMonth: cwUploadMonth,
                 reportYear: cwUploadYear,
-                isHistorical: false
+                isHistorical: true
               });
             }
           }
@@ -3820,12 +3842,18 @@ const AdminRepresentatives = () => {
             return;
           }
 
-          setCwUploadStatus(`Uploading ${records.length} records...`);
+          // Close modal right away so the live progress bar is clearly visible on screen
+          const targetMonth = cwUploadMonth;
+          const targetYear = cwUploadYear;
+          setShowCwUploadModal(false);
+          setCwUploadFile(null);
+
+          setCwUploadStatus(`Uploading ${records.length} records (${targetMonth} ${targetYear})...`);
           setCwUploadProgress(0);
           setUploadProgress(0);
 
-          const totalChunks = Math.ceil(records.length / 1000);
-          const chunkSize = 1000;
+          const chunkSize = 4000;
+          const totalChunks = Math.ceil(records.length / chunkSize);
           for (let i = 0; i < records.length; i += chunkSize) {
             const chunk = records.slice(i, i + chunkSize);
             const isFirstChunk = (i === 0);
@@ -3833,7 +3861,7 @@ const AdminRepresentatives = () => {
             const progress = Math.round((chunkIndex / totalChunks) * 100);
 
             setCwUploadProgress(progress);
-            setCwUploadStatus(`Uploading chunk ${chunkIndex} of ${totalChunks}...`);
+            setCwUploadStatus(`Uploading ${targetMonth} ${targetYear} — batch ${chunkIndex} of ${totalChunks}...`);
 
             await representativesAPI.uploadCustomerWiseChunk({
               records: chunk,
@@ -3843,11 +3871,21 @@ const AdminRepresentatives = () => {
 
           setCwUploadProgress(100);
           setCwUploadStatus('Upload complete!');
-          toast.success(`Customer Wise Report uploaded successfully! Total: ${records.length} records`);
-          fetchCwData(1);
-          setShowCwUploadModal(false);
-          setCwUploadFile(null);
-          setTimeout(() => { setCwUploadProgress(0); setCwUploadStatus(''); }, 800);
+          toast.success(`Customer Wise Report for ${targetMonth} ${targetYear} uploaded successfully! Total: ${records.length} records`);
+
+          // Refresh available periods and switch directly to the newly uploaded month
+          const periodsRes = await representativesAPI.getCWPeriods();
+          const refreshedPeriods = periodsRes.data.periods || [];
+          setCwPeriods(refreshedPeriods);
+          const uploadedPeriodKey = `${targetMonth}|${targetYear}|true`;
+          setCwSelectedMfac('');
+          if (cwSelectedPeriod === uploadedPeriodKey) {
+            fetchCwData(1);
+          } else {
+            setCwSelectedPeriod(uploadedPeriodKey);
+          }
+
+          setTimeout(() => { setCwUploadProgress(0); setCwUploadStatus(''); }, 1200);
         } catch (err) {
           console.error(err);
           toast.error(err.response?.data?.message || err.message || 'Failed to upload customer wise data chunks');
@@ -4318,7 +4356,14 @@ const AdminRepresentatives = () => {
       XLSX.utils.book_append_sheet(wb, ws, 'Representatives');
       // Use Blob-based download for reliable cross-browser file saving
       const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveBlobOrBuffer(wbout, 'Representatives_Report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Representatives_Report.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
       toast.success('Representatives report exported!');
     } catch (error) {
       console.error('Export error:', error);
