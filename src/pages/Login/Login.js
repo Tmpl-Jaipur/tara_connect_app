@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { FiPhone, FiLock, FiEye, FiEyeOff, FiArrowRight, FiSun, FiMoon, FiUser, FiMail, FiX, FiShield, FiKey } from 'react-icons/fi';
+import { FiPhone, FiLock, FiEye, FiEyeOff, FiArrowRight, FiSun, FiMoon, FiUser, FiMail, FiX, FiShield, FiKey, FiSmartphone, FiExternalLink } from 'react-icons/fi';
 import { authAPI } from '../../services/api';
 import { toast } from 'react-toastify';
 import './Login.css';
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.taramedicos.taraconnect';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -26,6 +28,26 @@ const Login = () => {
   const [resetToken, setResetToken] = useState('');
   const [verifiedRepName, setVerifiedRepName] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Play Store App Announcement Popup (only on web browsers, never inside native Android app)
+  const [showPlayStoreModal, setShowPlayStoreModal] = useState(() => {
+    try {
+      const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+      if (isNativeApp) return false;
+      return sessionStorage.getItem('playstore_popup_dismissed') !== 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleClosePlayStoreModal = () => {
+    setShowPlayStoreModal(false);
+    try {
+      sessionStorage.setItem('playstore_popup_dismissed', 'true');
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [theme, setTheme] = useState(() => {
     const isMobile = window.innerWidth <= 768;
     if (isMobile) {
@@ -451,6 +473,21 @@ const Login = () => {
                     <FiArrowRight size={14} />
                   </button>
                 </div>
+
+                {!window.Capacitor?.isNativePlatform?.() && (
+                  <div className="playstore-inline-banner">
+                    <FiSmartphone size={14} />
+                    <span>Representatives:</span>
+                    <a
+                      href={PLAY_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Get Tara Connect App on Play Store
+                      <FiExternalLink size={12} />
+                    </a>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -641,6 +678,81 @@ const Login = () => {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Play Store Official App Announcement Popup (Web browsers only) */}
+      {showPlayStoreModal && (
+        <div
+          className="playstore-modal-overlay"
+          onClick={handleClosePlayStoreModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="playstore-modal-title"
+        >
+          <div className="playstore-modal-card" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="playstore-close-btn"
+              onClick={handleClosePlayStoreModal}
+              aria-label="Close popup"
+            >
+              <FiX size={20} />
+            </button>
+
+            <div className="playstore-badge-pill">
+              <span className="playstore-pulse-dot"></span>
+              NOW OFFICIALLY LIVE ON PLAY STORE
+            </div>
+
+            <div className="playstore-icon-wrap">
+              <svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true">
+                <path fill="#00D2FF" d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.609-1.335V3.15c0-.517.224-1.006.609-1.336z" />
+                <path fill="#00F076" d="M17.226 8.567L13.792 12 3.609 1.814c.385-.33.92-.43 1.41-.182l12.207 6.935z" />
+                <path fill="#FF3A44" d="M13.792 12l3.434 3.433-12.207 6.935c-.49.248-1.025.148-1.41-.182L13.792 12z" />
+                <path fill="#FFD800" d="M20.691 10.533c1.078.613 1.078 2.321 0 2.934l-3.465 1.966L13.792 12l3.434-3.433 3.465 1.966z" />
+              </svg>
+            </div>
+
+            <p className="playstore-audience-tag">For Representatives</p>
+
+            <h3 id="playstore-modal-title" className="playstore-modal-title">
+              Tara Connect App is Live!
+            </h3>
+
+            <p className="playstore-modal-desc">
+              <strong>Tara Connect App</strong> by <strong>Tara Medicos Pvt. Ltd.</strong> is officially live on Google Play Store. Kindly download it from the Play Store for faster access &amp; a smoother experience.
+            </p>
+
+            <div className="playstore-actions">
+              <a
+                href={PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="playstore-cta-btn"
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path fill="#00D2FF" d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.609-1.335V3.15c0-.517.224-1.006.609-1.336z" />
+                  <path fill="#00F076" d="M17.226 8.567L13.792 12 3.609 1.814c.385-.33.92-.43 1.41-.182l12.207 6.935z" />
+                  <path fill="#FF3A44" d="M13.792 12l3.434 3.433-12.207 6.935c-.49.248-1.025.148-1.41-.182L13.792 12z" />
+                  <path fill="#FFD800" d="M20.691 10.533c1.078.613 1.078 2.321 0 2.934l-3.465 1.966L13.792 12l3.434-3.433 3.465 1.966z" />
+                </svg>
+                <span className="playstore-cta-text">
+                  <small>GET IT ON</small>
+                  <strong>Google Play</strong>
+                </span>
+                <FiExternalLink size={16} style={{ marginLeft: 'auto', opacity: 0.85 }} />
+              </a>
+
+              <button
+                type="button"
+                className="playstore-skip-btn"
+                onClick={handleClosePlayStoreModal}
+              >
+                Continue to Web Login
+              </button>
+            </div>
           </div>
         </div>
       )}
