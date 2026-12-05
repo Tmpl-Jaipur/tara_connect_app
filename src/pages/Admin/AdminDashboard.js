@@ -5,7 +5,7 @@ import api, { usersAPI, ordersAPI, medicinesAPI, outstandingAPI, representatives
 import { toast } from 'react-toastify';
 import BranchData from '../BranchData/BranchData';
 import { NonMovingStockReport } from '../Representative/RepresentativeDashboard';
-import { FiHome, FiUsers, FiPackage, FiShoppingCart, FiSearch, FiTrash2, FiToggleLeft, FiToggleRight, FiPlus, FiMessageSquare, FiDownload, FiX, FiList, FiShield, FiDollarSign, FiUploadCloud, FiChevronLeft, FiChevronRight, FiChevronDown, FiClock, FiSettings, FiSlash, FiCheckCircle, FiArchive, FiLayers, FiFileText } from 'react-icons/fi';
+import { FiHome, FiUsers, FiPackage, FiShoppingCart, FiSearch, FiTrash2, FiToggleLeft, FiToggleRight, FiPlus, FiMessageSquare, FiDownload, FiX, FiList, FiShield, FiDollarSign, FiUploadCloud, FiChevronLeft, FiChevronRight, FiChevronDown, FiClock, FiSettings, FiSlash, FiCheckCircle, FiArchive, FiLayers, FiFileText, FiEye, FiEyeOff } from 'react-icons/fi';
 import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
@@ -500,6 +500,36 @@ const AdminUsers = () => {
 
   const [permUser, setPermUser] = useState(null);
   const [savingPerms, setSavingPerms] = useState(false);
+  const [revealedUserPasswords, setRevealedUserPasswords] = useState({});
+  const [revealingUserId, setRevealingUserId] = useState(null);
+
+  const toggleRevealUserPassword = async (userId) => {
+    if (revealedUserPasswords[userId] !== undefined) {
+      setRevealedUserPasswords(prev => {
+        const next = { ...prev };
+        delete next[userId];
+        return next;
+      });
+      return;
+    }
+    try {
+      setRevealingUserId(userId);
+      const res = await usersAPI.revealPassword(userId);
+      const pw = res.data?.password || '';
+      setRevealedUserPasswords(prev => ({ ...prev, [userId]: pw }));
+      setTimeout(() => {
+        setRevealedUserPasswords(prev => {
+          const next = { ...prev };
+          delete next[userId];
+          return next;
+        });
+      }, 15000);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load password');
+    } finally {
+      setRevealingUserId(null);
+    }
+  };
   const [showBlockedModal, setShowBlockedModal] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [loadingBlocked, setLoadingBlocked] = useState(false);
@@ -623,7 +653,7 @@ const AdminUsers = () => {
       .catch(console.error);
   }, []);
 
-  const openPermissionsModal = (u) => {
+  const openPermissionsModal = async (u) => {
     setPermUser(u);
     setTempPermissions({
       canPlaceOrder: u.permissions?.canPlaceOrder !== false,
@@ -635,8 +665,16 @@ const AdminUsers = () => {
       customerCode: u.customerCode || '',
       creditLimit: u.creditLimit || 0,
       creditDays: u.creditDays || 0,
-      password: u.passwordText || ''
+      password: ''
     });
+    if (u.role !== 'admin') {
+      try {
+        const res = await usersAPI.revealPassword(u._id);
+        setTempUserDetails(prev => ({ ...prev, password: res.data?.password || '' }));
+      } catch {
+        // Keep blank if reveal fails; blank password preserves existing DB password
+      }
+    }
   };
 
   const savePermissions = async () => {
@@ -660,23 +698,30 @@ const AdminUsers = () => {
     }
   };
 
-    const exportUsersExcel = (userList) => {
-      const rows = [];
-      userList.forEach((u) => {
-        rows.push({
+    const exportUsersExcel = async (userList) => {
+      try {
+        toast.info('Preparing export...');
+        const params = { limit: Math.max((userList || []).length, 200) };
+        if (search) params.search = search;
+        if (roleFilter) params.role = roleFilter;
+        const res = await usersAPI.exportData(params);
+        const exportList = Array.isArray(res.data) ? res.data : (userList || []);
+        const rows = exportList.map((u) => ({
           'Code': u.customerCode || '',
           'Name': getCustomerDisplayName(u),
           'Email': u.email || '',
           'Phone': u.phone || '',
-          'Password': u.passwordText || '',
+          'Password': u.role === 'admin' ? 'Protected' : (u.passwordText || ''),
           'Status': u.isActive ? 'Active' : 'Inactive',
-        });
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Users');
-      const fileName = 'Users.xlsx';
-      XLSX.writeFile(wb, fileName);
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Users');
+        const fileName = 'Users.xlsx';
+        XLSX.writeFile(wb, fileName);
+      } catch (error) {
+        toast.error('Failed to export users');
+      }
     };
   const fetchUsers = async (isLoadMore = false) => {
     try {
@@ -849,10 +894,28 @@ const AdminUsers = () => {
                     <div>{u.email}</div>
                     <div style={{ color: 'var(--text-muted)' }}>{u.phone || '—'}</div>
                   </td>
-                  <td style={{ fontSize: '12px', color: 'var(--text-white)', maxWidth: '140px' }}>
+                  <td style={{ fontSize: '12px', color: 'var(--text-white)', maxWidth: '150px' }}>
                     {isAdminUser ? (
                       <span style={{ color: '#f59e0b', fontStyle: 'italic', fontSize: '11px' }}>🔒 Protected</span>
-                    ) : (u.passwordText || '—')}
+                    ) : (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontFamily: 'monospace' }}>
+                          {revealedUserPasswords[u._id] !== undefined ? (revealedUserPasswords[u._id] || '—') : '••••••'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleRevealUserPassword(u._id)}
+                          disabled={revealingUserId === u._id}
+                          title={revealedUserPasswords[u._id] !== undefined ? 'Hide password' : 'Show password'}
+                          style={{
+                            background: 'none', border: 'none', padding: '2px',
+                            color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center'
+                          }}
+                        >
+                          {revealedUserPasswords[u._id] !== undefined ? <FiEyeOff size={14} /> : <FiEye size={14} />}
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td style={{ fontSize: '11px', color: 'var(--text-white)', maxWidth: '180px', lineHeight: '1.2' }}>
                     {isAdminUser ? <span style={{ color: 'var(--text-muted)' }}>—</span> : (u.drugLicense ? u.drugLicense.split('/').join(' | ') : '—')}
@@ -2522,6 +2585,36 @@ const AdminRepresentatives = () => {
   const [newSsLimit, setNewSsLimit] = useState(1);
   const [newCwLimit, setNewCwLimit] = useState(1);
   const [savingPhone, setSavingPhone] = useState(false);
+  const [revealedRepPasswords, setRevealedRepPasswords] = useState({});
+  const [revealingRepId, setRevealingRepId] = useState(null);
+
+  const toggleRevealRepPassword = async (repId) => {
+    if (revealedRepPasswords[repId] !== undefined) {
+      setRevealedRepPasswords(prev => {
+        const next = { ...prev };
+        delete next[repId];
+        return next;
+      });
+      return;
+    }
+    try {
+      setRevealingRepId(repId);
+      const res = await representativesAPI.revealPassword(repId);
+      const pw = res.data?.password || '123456';
+      setRevealedRepPasswords(prev => ({ ...prev, [repId]: pw }));
+      setTimeout(() => {
+        setRevealedRepPasswords(prev => {
+          const next = { ...prev };
+          delete next[repId];
+          return next;
+        });
+      }, 15000);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load password');
+    } finally {
+      setRevealingRepId(null);
+    }
+  };
   const [dupWarningModal, setDupWarningModal] = useState(null); // { message: string }
   const [permModalRep, setPermModalRep] = useState(null); // Representative currently being managed in permissions modal
 
@@ -4150,16 +4243,22 @@ const AdminRepresentatives = () => {
   };
 
 
-  const openEditModal = (rep) => {
+  const openEditModal = async (rep) => {
     setEditingRep(rep);
     setCompanyName(rep.name || '');
     setNewPhone(rep.phone || '');
     setNewRepName(rep.repName || '');
     setNewPhone2(rep.phone2 || '');
-    setNewPassword(rep.passwordText || '123456');
+    setNewPassword('');
     setNewEmail(rep.email || '');
     setNewSsLimit(rep.permissions?.ssDownloadLimit !== undefined ? rep.permissions.ssDownloadLimit : 1);
     setNewCwLimit(rep.permissions?.cwDownloadLimit !== undefined ? rep.permissions.cwDownloadLimit : 1);
+    try {
+      const res = await representativesAPI.revealPassword(rep._id);
+      setNewPassword(res.data?.password || '123456');
+    } catch {
+      // Leave blank if fetch fails; blank password preserves current password on save
+    }
   };
 
   const closeEditModal = () => {
@@ -4327,8 +4426,8 @@ const AdminRepresentatives = () => {
   const downloadRepsExcel = async () => {
     try {
       toast.info('Preparing export...');
-      // Fetch ALL reps (not just current page)
-      const res = await representativesAPI.getAll({ page: 1, limit: 99999 });
+      // Fetch ALL reps on demand exclusively for Excel export
+      const res = await representativesAPI.exportData();
       const allReps = res.data.data || [];
       if (allReps.length === 0) {
         toast.warn('No records to export');
@@ -4746,7 +4845,23 @@ const AdminRepresentatives = () => {
                             <span>{rep.phone2 || '—'}</span>
                           </td>
                           <td>
-                            <span style={{ fontFamily: 'monospace', color: 'var(--text-white)' }}>{rep.passwordText || '123456'}</span>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ fontFamily: 'monospace', color: 'var(--text-white)' }}>
+                                {revealedRepPasswords[rep._id] !== undefined ? revealedRepPasswords[rep._id] : '••••••'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleRevealRepPassword(rep._id)}
+                                disabled={revealingRepId === rep._id}
+                                title={revealedRepPasswords[rep._id] !== undefined ? 'Hide password' : 'Show password'}
+                                style={{
+                                  background: 'none', border: 'none', padding: '2px',
+                                  color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center'
+                                }}
+                              >
+                                {revealedRepPasswords[rep._id] !== undefined ? <FiEyeOff size={14} /> : <FiEye size={14} />}
+                              </button>
+                            </div>
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             <span 

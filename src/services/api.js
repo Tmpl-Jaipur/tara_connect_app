@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getOrCreateDeviceId, getDeviceInfo, getDeviceFingerprint } from '../utils/deviceIdentity';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 
-  ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port === '3000'
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? `http://${window.location.hostname}:5000/api`
     : 'https://app.taramed.in/api');
 
@@ -30,7 +30,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.hash = '#/login';
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   }
@@ -78,6 +78,8 @@ export const usersAPI = {
   },
   resetBuyerPasswords: () => api.post('/users/reset-buyer-passwords'),
   block: (id, isBlocked) => api.patch(`/users/${id}/block`, { isBlocked }),
+  revealPassword: (id) => api.get(`/users/${id}/reveal-password`),
+  exportData: (params) => api.get('/users/export-data', { params }),
 };
 
 // Medicines
@@ -121,6 +123,8 @@ export const representativesAPI = {
   getAll: (params) => {
     return api.get('/representatives', { params });
   },
+  exportData: () => api.get('/representatives/export-data'),
+  revealPassword: (id) => api.get(`/representatives/${id}/reveal-password`),
   importDefault: () => api.post('/representatives/import-default'),
   importFile: (formData, config = {}) => api.post('/representatives/import', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
